@@ -12,12 +12,14 @@ raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 assets/raw.
 echo "raw capture: ${raw_dur}s"
 
 cd assets
-dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 raw.mp4)
+speed=2  # attention spans: play the terminal part at 2x, the end card at 1x
+raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 raw.mp4)
+dur=$(python3 -c "print($raw_dur/$speed)")
 frames=$(python3 -c "print(round($dur*24))")
 push="scale=5760:3240:flags=lanczos,zoompan=x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=3840x2160:fps=24"
 
-ffmpeg -v error -y -i raw.mp4 -loop 1 -t "$dur" -i mask.png -loop 1 -t "$dur" -i frame.png -filter_complex \
-  "[0]fps=24,format=rgba[t];[1]format=gray[m];[t][m]alphamerge[w];[2][w]overlay=$win_x:$win_y:shortest=1,$push:z='1+0.04*on/$frames',format=yuv420p" \
+ffmpeg -v error -y -i raw.mp4 -loop 1 -t "$raw_dur" -i mask.png -loop 1 -t "$raw_dur" -i frame.png -filter_complex \
+  "[0]setpts=PTS/$speed,fps=24,format=rgba[t];[1]format=gray[m];[t][m]alphamerge[w];[2]setpts=PTS/$speed[f];[f][w]overlay=$win_x:$win_y:shortest=1,$push:z='1+0.04*on/$frames',format=yuv420p" \
   -c:v libx264 -crf 14 -preset slow "$tmp/main.mp4"
 ffmpeg -v error -y -loop 1 -t 2.2 -i end.png -vf "$push:z='1+0.025*on/53',format=yuv420p" \
   -c:v libx264 -crf 14 -preset slow "$tmp/end.mp4"
