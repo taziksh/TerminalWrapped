@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-read -r win_x win_y < <(python3 assets/brand.py glow 3840 2160)
+read -r win_x win_y < <(python3 assets/brand.py 3840 2160)
 # vhs drops frames under load, which squashes the timeline. The tape runs
 # ~14.5s in real time, so re-record until the capture is close to that.
 for attempt in 1 2 3 4; do
@@ -38,12 +38,12 @@ offset=$(python3 -c "print(round($dur-0.4,2))")
 ffmpeg -v error -y -i "$tmp/main.mp4" -i "$tmp/end.mp4" -filter_complex \
   "[0][1]xfade=transition=fade:duration=0.4:offset=$offset,format=yuv420p" \
   -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
-# Thumbnail: X previews the first frame, which is an empty prompt. Lead with
-# two frames of the drawn intro card instead (invisible during playback).
-mv demo.mp4 "$tmp/nothumb.mp4"
-ffmpeg -v error -y -ss 0.75 -i "$tmp/nothumb.mp4" -frames:v 1 "$tmp/thumb.png"
-ffmpeg -v error -y -loop 1 -t 0.0834 -i "$tmp/thumb.png" -i "$tmp/nothumb.mp4" -filter_complex \
-  "[0]fps=24,format=yuv420p,setsar=1[a];[1]format=yuv420p,setsar=1[b];[a][b]concat=n=2:v=1:a=0" \
+# Cold open: 0.5s of the title card. X previews a frame just after the
+# start, which would otherwise be an empty prompt; it also loops cleanly
+# into the same card at the end.
+mv demo.mp4 "$tmp/noopen.mp4"
+ffmpeg -v error -y -loop 1 -t 0.5 -i end.png -i "$tmp/noopen.mp4" -filter_complex \
+  "[0]scale=3840:2160,fps=24,format=yuv420p,setsar=1[a];[1]format=yuv420p,setsar=1[b];[a][b]concat=n=2:v=1:a=0" \
   -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
 ffmpeg -v error -y -i demo.mp4 -vf "scale=1920:1080:flags=lanczos" \
   -c:v libx264 -crf 17 -preset slow -movflags +faststart demo-1080p.mp4

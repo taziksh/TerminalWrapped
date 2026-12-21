@@ -7,11 +7,12 @@ Set Width 2560
 Set Height 1640
 Set Padding 56
 Set Theme "Catppuccin Mocha"
+Set FontFamily "JetBrains Mono"
 Set TypingSpeed 22ms
 Set Framerate 24
 
 Hide
-Type "export PS1='\[\e[38;5;114m\]~\[\e[0m\] ❯ ' && clear" Enter
+Type "export PS1='\n\[\e[38;2;137;180;250m\]~/TerminalWrapped\[\e[0m\] \[\e[38;2;166;227;161m\]main\[\e[0m\]\n\[\e[38;2;166;227;161m\]❯\[\e[0m\] ' && clear" Enter
 Sleep 300ms
 Show
 
