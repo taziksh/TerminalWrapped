@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Build the launch video from scratch:
-#   1. background + end card (brand.py)   2. terminal capture (vhs)
-#   3. slow push-in, crossfade to the end card, 4K + 1080p + README GIF
+# Build the launch video: a square (1:1) terminal recording for X.
+#   1. title card (brand.py)   2. terminal capture (vhs, retried if it drops frames)
+#   3. 2x speed, crossfade into the title card, cold open on it
+#   Outputs: demo.mp4 (2160x2160), demo-1080p.mp4 (1080x1080), demo.gif (README)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+size=2160   # square: the content (64-col card + ~32 lines) is about 1:1
+speed=2     # attention spans: terminal part at 2x, title card at 1x
 
-python3 assets/brand.py 3840 2160
+python3 assets/brand.py $size $size
 # vhs drops frames under load, which squashes the timeline. The tape runs
 # ~14.5s in real time, so re-record until the capture is close to that.
 for attempt in 1 2 3 4; do
@@ -18,38 +21,25 @@ for attempt in 1 2 3 4; do
 done
 
 cd assets
-speed=2  # attention spans: play the terminal part at 2x, the end card at 1x
-raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 raw.mp4)
-dur=$(python3 -c "print(round($raw_dur/$speed,3))")
-frames=$(python3 -c "print(round($raw_dur*24))")
-push="scale=5760:3240:flags=lanczos,zoompan=x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=3840x2160:fps=24"
+enc=(-c:v libx264 -crf 15 -preset slow -pix_fmt yuv420p)
 
-# Full-bleed terminal: upscale the 2560x1440 capture into the 4K frame.
-ffmpeg -v error -y -i raw.mp4 -vf "fps=24,$push:z='1+0.03*on/$frames',format=yuv420p" \
-  -c:v libx264 -crf 14 -preset slow "$tmp/main1x.mp4"
-# Speed up the finished terminal footage (not its inputs, which drift apart).
-ffmpeg -v error -y -i "$tmp/main1x.mp4" -vf "setpts=PTS/$speed,fps=24" \
-  -c:v libx264 -crf 14 -preset slow "$tmp/main.mp4"
+# Upscale the capture, then speed up the finished footage.
+ffmpeg -v error -y -i raw.mp4 -vf "fps=24,scale=$size:$size:flags=lanczos,setpts=PTS/$speed,fps=24,setsar=1" \
+  "${enc[@]}" "$tmp/main.mp4"
 dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/main.mp4")
-ffmpeg -v error -y -loop 1 -t 2.2 -i end.png -vf "$push:z='1+0.025*on/53',format=yuv420p" \
-  -c:v libx264 -crf 14 -preset slow "$tmp/end.mp4"
+ffmpeg -v error -y -loop 1 -t 2.2 -i end.png -vf "fps=24,format=yuv420p,setsar=1" "${enc[@]}" "$tmp/end.mp4"
 
+# Cross-fade into the title card, and open on it for 0.5s: X previews a
+# frame just after the start, and the loop then runs card -> terminal -> card.
 offset=$(python3 -c "print(round($dur-0.4,2))")
-ffmpeg -v error -y -i "$tmp/main.mp4" -i "$tmp/end.mp4" -filter_complex \
-  "[0][1]xfade=transition=fade:duration=0.4:offset=$offset,format=yuv420p" \
-  -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
-# Cold open: 0.5s of the title card. X previews a frame just after the
-# start, which would otherwise be an empty prompt; it also loops cleanly
-# into the same card at the end.
-mv demo.mp4 "$tmp/noopen.mp4"
-ffmpeg -v error -y -loop 1 -t 0.5 -i end.png -i "$tmp/noopen.mp4" -filter_complex \
-  "[0]scale=3840:2160,fps=24,format=yuv420p,setsar=1[a];[1]format=yuv420p,setsar=1[b];[a][b]concat=n=2:v=1:a=0" \
-  -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
-ffmpeg -v error -y -i demo.mp4 -vf "scale=1920:1080:flags=lanczos" \
-  -c:v libx264 -crf 17 -preset slow -movflags +faststart demo-1080p.mp4
-ffmpeg -v error -y -i demo.mp4 -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a" demo.gif
+ffmpeg -v error -y -loop 1 -t 0.5 -i end.png -i "$tmp/main.mp4" -i "$tmp/end.mp4" -filter_complex \
+  "[0]fps=24,format=yuv420p,setsar=1[open];[1][2]xfade=transition=fade:duration=0.4:offset=$offset[body];[open][body]concat=n=2:v=1:a=0,format=yuv420p" \
+  "${enc[@]}" -movflags +faststart demo.mp4
+
+ffmpeg -v error -y -i demo.mp4 -vf "scale=1080:1080:flags=lanczos" "${enc[@]}" -movflags +faststart demo-1080p.mp4
+ffmpeg -v error -y -i demo.mp4 -vf "fps=10,scale=600:600:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a" demo.gif
 
 rm -f raw.mp4 end.png
 for f in demo.mp4 demo-1080p.mp4 demo.gif; do
-  echo "$f $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0:s=x $f) $(du -h $f | cut -f1)"
+  echo "$f $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0:s=x $f) $(ffprobe -v error -show_entries format=duration -of csv=p=0 $f)s $(du -h $f | cut -f1)"
 done
