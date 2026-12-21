@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-read -r win_x win_y < <(python3 assets/brand.py 3840 2160)
+python3 assets/brand.py 3840 2160
 # vhs drops frames under load, which squashes the timeline. The tape runs
 # ~14.5s in real time, so re-record until the capture is close to that.
 for attempt in 1 2 3 4; do
@@ -24,8 +24,8 @@ dur=$(python3 -c "print(round($raw_dur/$speed,3))")
 frames=$(python3 -c "print(round($raw_dur*24))")
 push="scale=5760:3240:flags=lanczos,zoompan=x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=3840x2160:fps=24"
 
-ffmpeg -v error -y -i raw.mp4 -loop 1 -t "$raw_dur" -i mask.png -loop 1 -t "$raw_dur" -i frame.png -filter_complex \
-  "[0]fps=24,format=rgba[t];[1]format=gray[m];[t][m]alphamerge[w];[2][w]overlay=$win_x:$win_y:shortest=1,$push:z='1+0.04*on/$frames',format=yuv420p" \
+# Full-bleed terminal: upscale the 2560x1440 capture into the 4K frame.
+ffmpeg -v error -y -i raw.mp4 -vf "fps=24,$push:z='1+0.03*on/$frames',format=yuv420p" \
   -c:v libx264 -crf 14 -preset slow "$tmp/main1x.mp4"
 # Speed up the finished terminal footage (not its inputs, which drift apart).
 ffmpeg -v error -y -i "$tmp/main1x.mp4" -vf "setpts=PTS/$speed,fps=24" \
@@ -49,7 +49,7 @@ ffmpeg -v error -y -i demo.mp4 -vf "scale=1920:1080:flags=lanczos" \
   -c:v libx264 -crf 17 -preset slow -movflags +faststart demo-1080p.mp4
 ffmpeg -v error -y -i demo.mp4 -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a" demo.gif
 
-rm -f raw.mp4 end.png frame.png mask.png
+rm -f raw.mp4 end.png
 for f in demo.mp4 demo-1080p.mp4 demo.gif; do
   echo "$f $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0:s=x $f) $(du -h $f | cut -f1)"
 done

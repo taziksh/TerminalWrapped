@@ -2,9 +2,9 @@
 Output assets/raw.mp4
 
 Set Shell "bash"
-Set FontSize 42
+Set FontSize 40
 Set Width 2560
-Set Height 1640
+Set Height 1440
 Set Padding 56
 Set Theme "Catppuccin Mocha"
 Set FontFamily "JetBrains Mono"
