@@ -7,20 +7,30 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 read -r win_x win_y < <(python3 assets/brand.py glow 3840 2160)
-vhs assets/demo.tape
-raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 assets/raw.mp4)
-echo "raw capture: ${raw_dur}s"
+# vhs drops frames under load, which squashes the timeline. The tape runs
+# ~14.5s in real time, so re-record until the capture is close to that.
+for attempt in 1 2 3 4; do
+  vhs assets/demo.tape
+  raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 assets/raw.mp4)
+  echo "raw capture (attempt $attempt): ${raw_dur}s"
+  python3 -c "import sys; sys.exit(0 if $raw_dur >= 13.5 else 1)" && break
+  [ "$attempt" = 4 ] && { echo "capture keeps dropping frames; close other apps and retry" >&2; exit 1; }
+done
 
 cd assets
 speed=2  # attention spans: play the terminal part at 2x, the end card at 1x
 raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 raw.mp4)
-dur=$(python3 -c "print($raw_dur/$speed)")
-frames=$(python3 -c "print(round($dur*24))")
+dur=$(python3 -c "print(round($raw_dur/$speed,3))")
+frames=$(python3 -c "print(round($raw_dur*24))")
 push="scale=5760:3240:flags=lanczos,zoompan=x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=3840x2160:fps=24"
 
 ffmpeg -v error -y -i raw.mp4 -loop 1 -t "$raw_dur" -i mask.png -loop 1 -t "$raw_dur" -i frame.png -filter_complex \
-  "[0]setpts=PTS/$speed,fps=24,format=rgba[t];[1]format=gray[m];[t][m]alphamerge[w];[2]setpts=PTS/$speed[f];[f][w]overlay=$win_x:$win_y:shortest=1,$push:z='1+0.04*on/$frames',format=yuv420p" \
+  "[0]fps=24,format=rgba[t];[1]format=gray[m];[t][m]alphamerge[w];[2][w]overlay=$win_x:$win_y:shortest=1,$push:z='1+0.04*on/$frames',format=yuv420p" \
+  -c:v libx264 -crf 14 -preset slow "$tmp/main1x.mp4"
+# Speed up the finished terminal footage (not its inputs, which drift apart).
+ffmpeg -v error -y -i "$tmp/main1x.mp4" -vf "setpts=PTS/$speed,fps=24" \
   -c:v libx264 -crf 14 -preset slow "$tmp/main.mp4"
+dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/main.mp4")
 ffmpeg -v error -y -loop 1 -t 2.2 -i end.png -vf "$push:z='1+0.025*on/53',format=yuv420p" \
   -c:v libx264 -crf 14 -preset slow "$tmp/end.mp4"
 

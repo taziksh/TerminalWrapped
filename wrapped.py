@@ -424,7 +424,7 @@ def render_card(card: dict, index: int, total: int, width: int, progress: float 
     accent = palette[len(palette) // 2]
 
     header_left = f"{index:02d} / {total:02d}"
-    header_right = "LINUX WRAPPED"
+    header_right = "TERMINAL WRAPPED"
     body = [paint(header_left, DIM) + " " * (inner - len(header_left) - len(header_right)) + paint(header_right, DIM), ""]
 
     if "lines" in card:
@@ -463,7 +463,7 @@ def render_card(card: dict, index: int, total: int, width: int, progress: float 
 
 def intro_lines(total_commands: int, shells: int):
     def lines(inner: int, progress: float):
-        logo = gradient(big_text("LINUX"), PALETTES["rainbow"]) + [""] + gradient(big_text("WRAPPED"), PALETTES["rainbow"])
+        logo = gradient(big_text("TERMINAL"), PALETTES["rainbow"]) + [""] + gradient(big_text("WRAPPED"), PALETTES["rainbow"])
         return [""] + logo + [
             "",
             paint("Your terminal, wrapped.", BOLD),

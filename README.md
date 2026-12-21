@@ -1,14 +1,14 @@
-# Linux Wrapped
+# Terminal Wrapped
 
-> **Linux Wrapped:** a Spotify Wrapped-style remix of [LinuxRewind](https://github.com/ThatHackerDudeFromCyberspace/LinuxRewind) by [Hackerdude](https://hackerdude.tech) ([@FurbyPerson](https://x.com/FurbyPerson)). All the stats and jokes are theirs; this fork adds the card UI.
+> **Terminal Wrapped:** a Spotify Wrapped-style remix of [LinuxRewind](https://github.com/ThatHackerDudeFromCyberspace/LinuxRewind) by [Hackerdude](https://hackerdude.tech) ([@FurbyPerson](https://x.com/FurbyPerson)). All the stats and jokes are theirs; this fork adds the card UI.
 
 Silly idea based on https://x.com/atzrty/status/2130218683595391342
 
-![Linux Wrapped demo](assets/demo.gif)
+![Terminal Wrapped demo](assets/demo.gif)
 
 Try it yourself:
 ```sh
-curl -s https://raw.githubusercontent.com/taziksh/LinuxWrapped/refs/heads/main/wrapped.py | python3
+curl -s https://raw.githubusercontent.com/taziksh/TerminalWrapped/refs/heads/main/wrapped.py | python3
 ```
 
 Cards play one at a time: any key for next, `b` to go back, `q` to quit. Use `--no-pause` to print them all at once (this happens automatically when output is piped).

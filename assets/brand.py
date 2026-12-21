@@ -73,8 +73,8 @@ def pixel_logo(text, pixel, out):
 def end_card(style, w, h, bg, out):
     s = h / 2160
     logo = HERE / "logo.tmp.png"
-    pixel_logo("LINUX WRAPPED", int(44 * s), logo)
-    url = "github.com/taziksh/LinuxWrapped"
+    pixel_logo("TERMINAL WRAPPED", int(44 * s), logo)
+    url = "github.com/taziksh/TerminalWrapped"
     box_w, box_h = int(1080 * s), int(124 * s)
     x0, y0 = (w - box_w) // 2, h // 2 + int(250 * s)
     magick(bg,
@@ -111,7 +111,7 @@ def window(bg, w, h, frame_out, mask_out):
            "-draw", f"roundrectangle {x},{y} {x + win_w},{y + win_h} {RADIUS},{RADIUS}", "-stroke", "none",
            *lights,
            "-font", MONO, "-fill", "#7f849c", "-pointsize", "34", "-gravity", "north",
-           "-annotate", f"+0+{y + BAR_H // 2 - 22}", "~/LinuxWrapped — python3",
+           "-annotate", f"+0+{y + BAR_H // 2 - 22}", "~/TerminalWrapped — python3",
            f"PNG24:{frame_out}")
     shadow.unlink()
     # Content mask: square top (it sits under the bar), rounded bottom corners.
