@@ -424,7 +424,7 @@ def render_card(card: dict, index: int, total: int, width: int, progress: float 
     accent = palette[len(palette) // 2]
 
     header_left = f"{index:02d} / {total:02d}"
-    header_right = "LINUX REWIND"
+    header_right = "LINUX WRAPPED"
     body = [paint(header_left, DIM) + " " * (inner - len(header_left) - len(header_right)) + paint(header_right, DIM), ""]
 
     if "lines" in card:
@@ -463,10 +463,10 @@ def render_card(card: dict, index: int, total: int, width: int, progress: float 
 
 def intro_lines(total_commands: int, shells: int):
     def lines(inner: int, progress: float):
-        logo = gradient(big_text("LINUX"), PALETTES["rainbow"]) + [""] + gradient(big_text("REWIND"), PALETTES["rainbow"])
+        logo = gradient(big_text("LINUX"), PALETTES["rainbow"]) + [""] + gradient(big_text("WRAPPED"), PALETTES["rainbow"])
         return [""] + logo + [
             "",
-            paint("Your terminal, rewound.", BOLD),
+            paint("Your terminal, wrapped.", BOLD),
             paint(f"{total_commands:,} commands across {shells} shell {'history' if shells == 1 else 'histories'}.", DIM),
             "",
             paint("Presented by hackerdude.tech", DIM),
@@ -566,8 +566,8 @@ class Presenter:
 # Hehe rewind go brrrr
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        prog='Rewind',
-        description='Rewind your terminal',
+        prog='Wrapped',
+        description='Your terminal, wrapped',
         epilog="This script generates some fun stats about the commands you've ran over your entire shell history (works for zsh and bash)"
     )
     parser.add_argument("--full", help="Print all statistics regardless of threshold", default=False, action='store_true')
