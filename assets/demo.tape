@@ -1,40 +1,40 @@
-# Render with: vhs assets/demo.tape
-Output assets/demo.gif
-Output assets/demo.mp4
+# Rendered by assets/polish.sh (background, capture, push-in, end card).
+Output assets/raw.mp4
 
 Set Shell "bash"
-Set FontSize 30
-Set Width 1920
-Set Height 1080
-Set Padding 40
+Set FontSize 42
+Set Width 2560
+Set Height 1640
+Set Padding 56
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 60ms
+Set TypingSpeed 22ms
 Set Framerate 24
 
 Hide
-Type "clear" Enter
+Type "export PS1='\[\e[38;5;114m\]~\[\e[0m\] ❯ ' && clear" Enter
+Sleep 300ms
 Show
 
-Sleep 500ms
-Type "python3 rewind.py"
-Sleep 400ms
+Sleep 100ms
+Type "python3 wrapped.py"
+Sleep 150ms
 Enter
-Sleep 2.5s
+Sleep 1.5s
 
-# Click through every card, then quit on the recap.
+# Hold on the big moments, skim the quiet ones.
 Space
 Sleep 2.2s
 Space
-Sleep 2.2s
+Sleep 1.5s
 Space
-Sleep 2.2s
+Sleep 0.4s
 Space
-Sleep 2.2s
+Sleep 0.4s
 Space
-Sleep 2.2s
+Sleep 2.0s
 Space
-Sleep 2.2s
+Sleep 1.5s
 Space
-Sleep 2.2s
+Sleep 1.5s
 Space
-Sleep 4s
+Sleep 3.2s

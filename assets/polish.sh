@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Build the launch video from scratch:
+#   1. background + end card (brand.py)   2. terminal capture (vhs)
+#   3. slow push-in, crossfade to the end card, 4K + 1080p + README GIF
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+read -r win_x win_y < <(python3 assets/brand.py glow 3840 2160)
+vhs assets/demo.tape
+raw_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 assets/raw.mp4)
+echo "raw capture: ${raw_dur}s"
+
+cd assets
+dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 raw.mp4)
+frames=$(python3 -c "print(round($dur*24))")
+push="scale=5760:3240:flags=lanczos,zoompan=x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=3840x2160:fps=24"
+
+ffmpeg -v error -y -i raw.mp4 -loop 1 -t "$dur" -i mask.png -loop 1 -t "$dur" -i frame.png -filter_complex \
+  "[0]fps=24,format=rgba[t];[1]format=gray[m];[t][m]alphamerge[w];[2][w]overlay=$win_x:$win_y:shortest=1,$push:z='1+0.04*on/$frames',format=yuv420p" \
+  -c:v libx264 -crf 14 -preset slow "$tmp/main.mp4"
+ffmpeg -v error -y -loop 1 -t 2.2 -i end.png -vf "$push:z='1+0.025*on/53',format=yuv420p" \
+  -c:v libx264 -crf 14 -preset slow "$tmp/end.mp4"
+
+offset=$(python3 -c "print(round($dur-0.4,2))")
+ffmpeg -v error -y -i "$tmp/main.mp4" -i "$tmp/end.mp4" -filter_complex \
+  "[0][1]xfade=transition=fade:duration=0.4:offset=$offset,format=yuv420p" \
+  -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
+ffmpeg -v error -y -i demo.mp4 -vf "scale=1920:1080:flags=lanczos" \
+  -c:v libx264 -crf 17 -preset slow -movflags +faststart demo-1080p.mp4
+ffmpeg -v error -y -i demo.mp4 -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a" demo.gif
+
+rm -f raw.mp4 end.png frame.png mask.png
+for f in demo.mp4 demo-1080p.mp4 demo.gif; do
+  echo "$f $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0:s=x $f) $(du -h $f | cut -f1)"
+done

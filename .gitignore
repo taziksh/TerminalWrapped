@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+assets/raw.mp4
+assets/end.png
+assets/frame.png
+assets/mask.png
