@@ -532,7 +532,7 @@ class Presenter:
             return os.read(self.console.fileno(), 8).decode("utf-8", "ignore")
         return self.console.readline().decode("utf-8", "ignore")
 
-    def draw(self, lines: list[str], hint: str):
+    def draw_fullscreen(self, lines: list[str], hint: str):
         columns, rows = shutil.get_terminal_size()
         width = max(visible_width(line) for line in lines)
         left = " " * max(0, (columns - width) // 2)
@@ -541,7 +541,15 @@ class Presenter:
         sys.stdout.write("\x1b[H" + "".join(line + "\x1b[K\n" for line in frame) + "\x1b[J")
         sys.stdout.flush()
 
-    def present(self, cards: list[dict]):
+    def draw_inline(self, lines: list[str], hint: str | None):
+        """Redraw in place under the command, like normal CLI output."""
+        frame = lines + (["", hint] if hint else [])
+        up = f"\x1b[{self.drawn}A" if self.drawn else ""
+        sys.stdout.write(up + "\r" + "".join(line + "\x1b[K\n" for line in frame) + "\x1b[J")
+        sys.stdout.flush()
+        self.drawn = len(frame)
+
+    def present(self, cards: list[dict], fullscreen: bool = False):
         width = self.card_width()
         if self.console is None:
             for i, card in enumerate(cards, 1):
@@ -549,8 +557,14 @@ class Presenter:
                 print()
             return
 
+        # Inline needs the tallest card (plus hint) to fit on screen, or redraws can't reach its top.
+        tallest = max(len(render_card(card, 1, len(cards), width)) for card in cards) + 2
+        fullscreen = fullscreen or tallest >= shutil.get_terminal_size().lines
+        draw = self.draw_fullscreen if fullscreen else self.draw_inline
+        self.drawn = 0
+
         hint = paint("any key", BOLD) + paint(" next   ", DIM) + paint("b", BOLD) + paint(" back   ", DIM) + paint("q", BOLD) + paint(" quit", DIM)
-        sys.stdout.write("\x1b[?1049h\x1b[?25l\x1b[2J")  # alternate screen, hide cursor
+        sys.stdout.write(("\x1b[?1049h\x1b[2J" if fullscreen else "") + "\x1b[?25l")  # hide cursor
         restore_terminal = self.enter_cbreak()
         i = 0
         try:
@@ -558,7 +572,7 @@ class Presenter:
                 frames = 18
                 for f in range(1, frames + 1):
                     progress = 1 - (1 - f / frames) ** 3  # ease out
-                    self.draw(render_card(cards[i], i + 1, len(cards), self.card_width(), progress), hint)
+                    draw(render_card(cards[i], i + 1, len(cards), self.card_width(), progress), hint)
                     time.sleep(0.025)
                 # Several keys can arrive in one read when tapping fast: apply each.
                 raw = self.read_key()
@@ -572,10 +586,15 @@ class Presenter:
             pass
         finally:
             restore_terminal()
-            sys.stdout.write("\x1b[?25h\x1b[?1049l")
+            sys.stdout.write("\x1b[?1049l" if fullscreen else "")
+            # Leave the recap behind, ready to screenshot.
+            recap = render_card(cards[-1], len(cards), len(cards), width)
+            if fullscreen:
+                sys.stdout.write("\n".join(recap) + "\n")
+            else:
+                self.draw_inline(recap, None)
+            sys.stdout.write("\x1b[?25h")
             sys.stdout.flush()
-        # Leave the recap in your scrollback, ready to screenshot.
-        print("\n".join(render_card(cards[-1], len(cards), len(cards), width)))
 
 # Hehe rewind go brrrr
 if __name__ == "__main__":
@@ -585,6 +604,7 @@ if __name__ == "__main__":
         epilog="This script generates some fun stats about the commands you've ran over your entire shell history (works for zsh and bash)"
     )
     parser.add_argument("--full", help="Print all statistics regardless of threshold", default=False, action='store_true')
+    parser.add_argument("--fullscreen", help="Show cards centred on a full screen instead of inline", default=False, action='store_true')
     parser.add_argument("--no-pause", help="Print every card at once instead of one at a time", default=False, action='store_true')
     args = parser.parse_args()
 
@@ -819,4 +839,4 @@ if __name__ == "__main__":
     cards.append({"palette": "rainbow", "lines": summary_lines(persona, executed, stats)})
 
     interactive = sys.stdout.isatty() and not args.no_pause
-    Presenter(interactive).present(cards)
+    Presenter(interactive).present(cards, fullscreen=args.fullscreen)
