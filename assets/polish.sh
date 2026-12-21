@@ -38,6 +38,13 @@ offset=$(python3 -c "print(round($dur-0.4,2))")
 ffmpeg -v error -y -i "$tmp/main.mp4" -i "$tmp/end.mp4" -filter_complex \
   "[0][1]xfade=transition=fade:duration=0.4:offset=$offset,format=yuv420p" \
   -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
+# Thumbnail: X previews the first frame, which is an empty prompt. Lead with
+# two frames of the drawn intro card instead (invisible during playback).
+mv demo.mp4 "$tmp/nothumb.mp4"
+ffmpeg -v error -y -ss 0.75 -i "$tmp/nothumb.mp4" -frames:v 1 "$tmp/thumb.png"
+ffmpeg -v error -y -loop 1 -t 0.0834 -i "$tmp/thumb.png" -i "$tmp/nothumb.mp4" -filter_complex \
+  "[0]fps=24,format=yuv420p,setsar=1[a];[1]format=yuv420p,setsar=1[b];[a][b]concat=n=2:v=1:a=0" \
+  -c:v libx264 -crf 16 -preset slow -movflags +faststart demo.mp4
 ffmpeg -v error -y -i demo.mp4 -vf "scale=1920:1080:flags=lanczos" \
   -c:v libx264 -crf 17 -preset slow -movflags +faststart demo-1080p.mp4
 ffmpeg -v error -y -i demo.mp4 -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a" demo.gif
